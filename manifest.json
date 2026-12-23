@@ -1,14 +1,26 @@
 {
   "manifest_version": 3,
   "name": "Trial Reels Finder",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Adds a Trials tab to Instagram profiles with the trial reels of any public account. Never uses your account.",
   "content_scripts": [
     {
-      "matches": ["https://www.instagram.com/*"],
-      "js": ["src/core.js", "src/content.js"],
-      "css": ["src/content.css"],
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "src/core.js",
+        "src/content.js"
+      ],
+      "css": [
+        "src/content.css"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
 }

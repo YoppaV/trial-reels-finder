@@ -1,19 +1,53 @@
-.trf-tab { display: flex; justify-content: center; align-items: center; gap: 6px; height: 44px; padding: 0 12px;
-  background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; opacity: .6; }
-.trf-tab:hover, .trf-on > .trf-tab { opacity: 1; }
-.trf-on > .trf-tab { border-bottom-color: currentColor; }
-.trf-on > :not(.trf-tab) { opacity: .45; }
-.trf-hide { display: none !important; }
-.trf-view { width: 100%; color: inherit; font: 14px/1.4 system-ui, sans-serif; }
-.trf-status { padding: 14px 4px; opacity: .8; }
-.trf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(32%, 260px), 1fr)); gap: 1px; }
-.trf-card { position: relative; display: block; aspect-ratio: 9 / 14; overflow: hidden; background: #262626; color: #fff; text-decoration: none; }
+/* Instagram's own colour variables, so light and dark mode follow the page. */
+:root { --trf-a: #7c5cff; --trf-b: #ff4d9d; --trf-gradient: linear-gradient(100deg, var(--trf-a), var(--trf-b)); }
+
+.trf-tab { position: relative; display: flex; justify-content: center; align-items: center; height: 44px; margin: 0 auto; padding: 0 14px;
+  background: none; border: 0; color: rgb(var(--ig-secondary-text, 142, 142, 142)); cursor: pointer; }
+.trf-tab:hover { color: rgb(var(--ig-primary-text, 120, 120, 120)); }
+.trf-tab::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--trf-gradient); transform: scaleX(0); transition: transform .2s ease-out; }
+.trf-tab svg { width: 24px; height: 24px; }
+.trf-tab .trf-fill { opacity: 0; transition: opacity .2s; }
+.trf-tab .trf-play { transition: fill .2s; }
+.trf-on .trf-tab::after { transform: none; }
+.trf-on .trf-tab .trf-fill { opacity: 1; }
+.trf-on .trf-tab .trf-line { stroke: url(#trf-gradient); }
+.trf-on .trf-tab .trf-play { fill: #fff; }
+.trf-on a[role="link"], .trf-on a[role="tab"] { border-bottom-color: transparent !important; }
+.trf-on a svg { color: rgb(var(--ig-secondary-text, 142, 142, 142)) !important; }
+.trf-tab:focus-visible, .trf-card:focus-visible, .trf-next:focus-visible { outline: 2px solid var(--trf-a); outline-offset: -2px; }
+.trf-hide, .trf-view [hidden] { display: none !important; }
+
+.trf-view { position: relative; width: 100%; color: rgb(var(--ig-primary-text, 0, 0, 0)); font: 14px/18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+.trf-bar { position: absolute; inset: 0 0 auto; height: 2px; overflow: hidden; opacity: 0; transition: opacity .3s; }
+.trf-bar::after { content: ''; display: block; width: 40%; height: 100%; background: var(--trf-gradient); animation: trf-slide 1.3s ease-in-out infinite; }
+.trf-busy .trf-bar { opacity: 1; }
+.trf-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 20px; padding: 16px 4px; }
+.trf-count { font-size: 16px; font-weight: 600; }
+.trf-detail { color: rgb(var(--ig-secondary-text, 115, 115, 115)); }
+
+.trf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; border-radius: 4px; overflow: hidden; }
+@media (min-width: 1100px) { .trf-grid.trf-wide { grid-template-columns: repeat(5, 1fr); } }
+.trf-card { position: relative; display: block; aspect-ratio: 9 / 14; overflow: hidden; background: rgb(var(--ig-highlight-background, 239, 239, 239)); color: #fff; text-decoration: none; }
 .trf-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.trf-card span { position: absolute; font-weight: 600; text-shadow: 0 1px 3px #000; }
-.trf-card .trf-date { top: 10px; left: 12px; }
-.trf-card .trf-score { top: 8px; right: 10px; padding: 2px 8px; border-radius: 99px; background: #000b; text-shadow: none; }
-.trf-card .trf-score.trf-high { background: #16a34a; }
-.trf-card .trf-plays { bottom: 10px; left: 12px; }
-.trf-card .trf-more { inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: #0006; opacity: 0; }
+.trf-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 75%, #000a); pointer-events: none; }
+.trf-card > span { position: absolute; z-index: 1; display: flex; align-items: center; gap: 4px; }
+.trf-card svg { width: 16px; height: 16px; }
+.trf-info { bottom: 12px; left: 12px; text-shadow: 0 0 4px #0009; }
+.trf-info b { margin-right: 4px; font-weight: 600; }
+.trf-info time { font-size: 12px; }
+.trf-score { bottom: 10px; right: 10px; padding: 2px 8px; border-radius: 99px; background: #000a; font-size: 12px; font-weight: 600; }
+.trf-score.trf-high { background: var(--trf-gradient); }
+.trf-more { inset: 0; justify-content: center; gap: 24px !important; background: #0005; font-size: 16px; font-weight: 700; opacity: 0; transition: opacity .15s; }
+.trf-more span { display: flex; align-items: center; gap: 6px; }
+.trf-more svg { width: 20px; height: 20px; }
 .trf-card:hover .trf-more, .trf-card:focus-visible .trf-more { opacity: 1; }
-.trf-next { display: block; margin: 20px auto 40px; padding: 8px 16px; border: 0; border-radius: 8px; background: #4a5df9; color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+.trf-skeleton { aspect-ratio: 9 / 14; background: rgb(var(--ig-highlight-background, 239, 239, 239)); animation: trf-pulse 1.4s ease-in-out infinite alternate; }
+
+.trf-empty { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 56px 16px; text-align: center; }
+.trf-empty svg { width: 62px; height: 62px; }
+.trf-empty b { font-size: 24px; line-height: 30px; }
+.trf-next { display: block; margin: 24px auto 48px; padding: 8px 16px; border: 0; border-radius: 8px; background: rgb(var(--ig-highlight-background, 239, 239, 239)); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+
+@keyframes trf-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes trf-pulse { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .trf-bar::after, .trf-skeleton { animation: none; } .trf-tab * , .trf-tab::after { transition: none; } }

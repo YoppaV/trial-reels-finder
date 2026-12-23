@@ -10,7 +10,7 @@ Extensión de Chrome que añade una pestaña **Trials** a los perfiles de Instag
 
 ## Usar
 
-Abre un perfil público y pulsa **Trials**, junto a Publicaciones y Reels. Baja para cargar los más antiguos. Funciona con o sin sesión iniciada.
+Abre un perfil público y pulsa el icono del matraz, junto a Publicaciones y Reels. Baja para cargar los más antiguos, hasta el historial completo. Funciona con o sin sesión iniciada.
 
 Cada reel lleva su fecha, sus visualizaciones y una puntuación: sus visualizaciones entre la mediana de los trials cargados. A partir de `2x` se destaca.
 

@@ -1,9 +1,9 @@
 (() => {
   const core = globalThis.TrialReelsCore;
   const APP_ID = '936619743392459';
-  const PAGE_SIZE = 12;
-  const REQUESTS_PER_ROUND = 8;
-  const TRIALS_PER_ROUND = 10;
+  const PAGE_SIZE = 50;
+  const REQUESTS_PER_ROUND = 20;
+  const TRIALS_PER_ROUND = 60;
 
   // The two lists Instagram serves to visitors without an account.
   // It rotates the docId values from time to time; see "When it breaks" in the README.
@@ -21,23 +21,31 @@
 
   const es = (document.documentElement.lang || navigator.language).startsWith('es');
   const T = es ? {
-    loading: 'Buscando trials…', more: 'Buscar más atrás',
-    found: (n, c, d) => `${n} trials en los últimos ${c} reels, desde el ${d}.`,
-    end: ' No hay más reels.',
-    http: (s) => `Instagram respondió ${s}. Me paro aquí.`,
+    tab: 'Trials', more: 'Buscar más atrás',
+    count: (n) => (n === 1 ? '1 trial' : `${n} trials`),
+    range: (c, d) => `entre ${c} reels, desde el ${d}`,
+    all: (c) => `entre sus ${c} reels, historial completo`,
+    loading: 'Buscando trials…',
+    empty: 'No hay trials', emptyDetail: 'Ninguno de los reels públicos de esta cuenta es un trial.',
+    http: (s) => `Instagram ha respondido con un error (${s}) y la búsqueda se ha parado. Prueba más tarde.`,
     unreadable: 'No se ha podido leer la lista pública. La cuenta puede ser privada o Instagram ha cambiado su respuesta.',
     score: 'Visualizaciones comparadas con la mediana de los trials cargados',
   } : {
-    loading: 'Looking for trials…', more: 'Search further back',
-    found: (n, c, d) => `${n} trials in the last ${c} reels, since ${d}.`,
-    end: ' No more reels.',
-    http: (s) => `Instagram answered ${s}. Stopping here.`,
+    tab: 'Trials', more: 'Search further back',
+    count: (n) => (n === 1 ? '1 trial' : `${n} trials`),
+    range: (c, d) => `among ${c} reels, since ${d}`,
+    all: (c) => `among all ${c} reels, full history`,
+    loading: 'Looking for trials…',
+    empty: 'No trials', emptyDetail: 'None of the public reels of this account is a trial.',
+    http: (s) => `Instagram answered with an error (${s}) and the search stopped. Try again later.`,
     unreadable: 'The public list could not be read. The account may be private, or Instagram changed its response.',
     score: 'Views compared with the median of the loaded trials',
   };
 
   const NOT_PROFILES = new Set(['explore', 'reels', 'direct', 'accounts', 'stories', 'p', 'reel']);
   let profile = null;
+
+  const loggedIn = () => /(?:^|; )ds_user_id=/.test(document.cookie);
 
   function usernameFromPath() {
     const m = location.pathname.match(/^\/([\w.]+)\/(?:(?:reels|reposts|tagged|saved)\/)?$/);
@@ -87,7 +95,7 @@
   }
 
   const results = (p) => core.classify(p.reels.items, p.posts.items, p.posts.ended || p.exhausted, p.grid);
-  const pause = () => new Promise((r) => setTimeout(r, 1300 + Math.random() * 700));
+  const pause = () => new Promise((r) => setTimeout(r, 2000 + Math.random() * 1000));
 
   // One round: ask for whichever list is behind until there are enough new trials.
   async function search(p) {
@@ -121,15 +129,55 @@
     return node;
   }
 
-  const compact = (n) => new Intl.NumberFormat(es ? 'es' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  // The shapes are built node by node: Instagram forbids turning strings into HTML.
+  function svg(...shapes) {
+    const make = (name, attrs) => {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      return node;
+    };
+    const root = make('svg', { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' });
+    root.append(...shapes.map(([name, attrs, ...inner]) => {
+      const node = make(name, attrs);
+      node.append(...inner.map(([n, a]) => make(n, a)));
+      return node;
+    }));
+    return root;
+  }
 
-  const tab = el('button', { className: 'trf-tab', type: 'button', textContent: '🧪 Trials', onclick: open });
-  tab.setAttribute('aria-pressed', 'false');
-  const status = el('div', { className: 'trf-status' });
+  const GRADIENT = ['linearGradient', { id: 'trf-gradient', gradientUnits: 'userSpaceOnUse', x1: 3, y1: 4, x2: 21, y2: 21 },
+    ['stop', { offset: 0, 'stop-color': '#7c5cff' }], ['stop', { offset: 1, 'stop-color': '#ff4d9d' }]];
+  const FLASK = 'M9.5 2.5v6L3.9 17.9A2.4 2.4 0 0 0 6 21.5h12a2.4 2.4 0 0 0 2.1-3.6L14.5 8.5v-6';
+  const LINE = { class: 'trf-line', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  const flask = (width) => svg(GRADIENT,
+    ['path', { class: 'trf-fill', d: `${FLASK}Z`, fill: 'url(#trf-gradient)' }],
+    ['path', { ...LINE, 'stroke-width': width, d: `M8 2.5h8M9.5 2.5${FLASK.slice(8)}` }],
+    ['path', { class: 'trf-play', d: 'M10.3 12.7v4.6a.6.6 0 0 0 .9.5l3.9-2.3a.6.6 0 0 0 0-1l-3.9-2.3a.6.6 0 0 0-.9.5Z' }]);
+  const ICONS = {
+    play: ['path', { ...LINE, d: 'M6 4.3v15.4a1 1 0 0 0 1.5.900l13-7.7a1 1 0 0 0 0-1.8l-13-7.7A1 1 0 0 0 6 4.3Z' }],
+    heart: ['path', { d: 'M12 21.3C5.5 16.3 2 13 2 8.8 2 5.7 4.4 3.4 7.3 3.4c1.9 0 3.6 1 4.7 2.7 1.1-1.7 2.8-2.7 4.7-2.7C19.6 3.4 22 5.7 22 8.8c0 4.2-3.5 7.5-10 12.5Z' }],
+    comment: ['path', { d: 'M12 2a10 10 0 1 0 4.9 18.7l4.2 1.2a.7.7 0 0 0 .900-.900l-1.2-4.2A10 10 0 0 0 12 2Z' }],
+  };
+
+  const locale = es ? 'es' : 'en';
+  const compact = (n) => new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+  const longDate = (d) => d.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+  // Cards show the year only when it is not the current one.
+  const cardDate = (d) => (d.getFullYear() === new Date().getFullYear() ? d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : longDate(d));
+
+  const tab = el('button', { className: 'trf-tab', type: 'button', title: T.tab, onclick: open }, flask(2));
+  tab.setAttribute('role', 'tab');
+  tab.setAttribute('aria-label', T.tab);
+  const holder = el('div', {}, tab);
+  const count = el('span', { className: 'trf-count' });
+  const detail = el('span', { className: 'trf-detail' });
+  const status = el('div', { className: 'trf-status' }, count, detail);
   status.setAttribute('role', 'status');
   const grid = el('div', { className: 'trf-grid' });
+  const skeletons = Array.from({ length: 5 }, () => el('div', { className: 'trf-skeleton' }));
+  const empty = el('div', { className: 'trf-empty', hidden: true }, flask(1), el('b', { textContent: T.empty }), el('span', { className: 'trf-detail', textContent: T.emptyDetail }));
   const next = el('button', { className: 'trf-next', type: 'button', textContent: T.more, onclick: () => search(profile) });
-  const view = el('section', { className: 'trf-view' }, status, grid, next);
+  const view = el('section', { className: 'trf-view' }, el('div', { className: 'trf-bar' }), status, grid, empty, next);
   let cards = new Map();
 
   new IntersectionObserver((entries) => {
@@ -138,12 +186,13 @@
 
   function card(r) {
     const score = el('span', { className: 'trf-score', title: T.score });
+    const number = (icon, n) => el('span', {}, svg(ICONS[icon]), compact(n ?? 0));
     const node = el('a', { className: 'trf-card', href: `/reel/${r.code}/`, target: '_blank', rel: 'noopener' },
       ...(r.thumb ? [el('img', { src: r.thumb, alt: '', loading: 'lazy' })] : []),
-      el('span', { className: 'trf-more', textContent: `♥ ${compact(r.likes ?? 0)}   💬 ${compact(r.comments ?? 0)}` }),
-      el('span', { className: 'trf-date', textContent: core.shortcodeToDate(r.code).toLocaleDateString(es ? 'es' : 'en', { day: 'numeric', month: 'short' }) }),
-      score,
-      el('span', { className: 'trf-plays', textContent: r.plays === null ? '' : `▷ ${compact(r.plays)}` }));
+      el('span', { className: 'trf-more' }, number('heart', r.likes), number('comment', r.comments)),
+      el('span', { className: 'trf-info' }, ...(r.plays === null ? [] : [svg(ICONS.play), el('b', { textContent: compact(r.plays) })]),
+        el('time', { textContent: cardDate(core.shortcodeToDate(r.code)) })),
+      score);
     return { node, score };
   }
 
@@ -151,21 +200,28 @@
     if (p !== profile) return;
     const { trials, compared } = results(p);
     const typical = core.median(trials.map((r) => r.plays));
+    skeletons.forEach((s) => s.remove());
     trials.forEach((r, i) => {
       if (!cards.has(r.code)) cards.set(r.code, card(r));
       const { node, score } = cards.get(r.code);
       const ratio = typical && r.plays !== null ? r.plays / typical : null;
       score.hidden = ratio === null;
-      if (ratio !== null) score.textContent = `${ratio.toLocaleString(es ? 'es' : 'en', { maximumFractionDigits: ratio < 1 ? 2 : 1 })}x`;
+      if (ratio !== null) score.textContent = `${ratio.toLocaleString(locale, { maximumFractionDigits: ratio < 1 ? 2 : 1 })}x`;
       score.classList.toggle('trf-high', ratio >= 2);
       if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] || null);
     });
     while (grid.childElementCount > trials.length) grid.lastChild.remove();
-    const summary = compared
-      ? T.found(trials.length, compared, core.shortcodeToDate(p.reels.items[compared - 1].code).toLocaleDateString(es ? 'es' : 'en'))
-      : '';
-    status.textContent = [summary + (p.exhausted ? T.end : ''), p.busy ? T.loading : '', p.error].filter(Boolean).join(' ');
-    next.style.display = p.exhausted || p.error || p.busy ? 'none' : '';
+    if (p.busy) grid.append(...skeletons);
+
+    const nothing = p.exhausted && !trials.length;
+    view.classList.toggle('trf-busy', p.busy);
+    empty.hidden = !nothing;
+    status.hidden = nothing;
+    count.textContent = compared ? T.count(trials.length) : '';
+    const range = !compared ? (p.busy ? T.loading : '')
+      : p.exhausted ? T.all(compared) : T.range(compared, longDate(core.shortcodeToDate(p.reels.items[compared - 1].code)));
+    detail.textContent = [range, p.error].filter(Boolean).join('. ');
+    next.hidden = p.exhausted || Boolean(p.error) || p.busy;
   }
 
   const tablist = () => document.querySelector('main [role="tablist"]');
@@ -202,9 +258,14 @@
   function sync() {
     const tabs = tablist();
     if (!profile || !tabs) { view.remove(); return; }
-    if (tab.parentElement !== tabs) tabs.append(tab);
+    if (holder.parentElement !== tabs) {
+      holder.className = tabs.firstElementChild.className;
+      tabs.append(holder);
+      // Instagram shows five columns with an account and three without one.
+      grid.classList.toggle('trf-wide', loggedIn());
+    }
     tabs.classList.toggle('trf-on', profile.active);
-    tab.setAttribute('aria-pressed', String(profile.active));
+    tab.setAttribute('aria-selected', String(profile.active));
     const block = tabsBlock(tabs);
     if (profile.active && block.nextElementSibling !== view) block.after(view);
     if (!profile.active) view.remove();
@@ -221,7 +282,7 @@
     const before = profile.grid.size;
     for (const a of document.querySelectorAll('main a[href*="/reel/"]:not(.trf-card)')) {
       // Without an account the page's own grid includes the trials, so it proves nothing.
-      if (!/(?:^|; )ds_user_id=/.test(document.cookie)) return;
+      if (!loggedIn()) return;
       const code = (a.getAttribute('href').match(/\/reel\/([\w-]+)/) || [])[1];
       if (code) profile.grid.add(code);
     }
