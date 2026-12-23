@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Trial Reels Finder",
+  "version": "0.1.0",
+  "description": "Shows which public reels of an Instagram profile are trial reels, without using your account to fetch them.",
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["src/core.js", "src/content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
