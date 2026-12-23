@@ -1,0 +1,19 @@
+.trf-tab { display: flex; justify-content: center; align-items: center; gap: 6px; height: 44px; padding: 0 12px;
+  background: none; border: 0; border-bottom: 2px solid transparent; color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; opacity: .6; }
+.trf-tab:hover, .trf-on > .trf-tab { opacity: 1; }
+.trf-on > .trf-tab { border-bottom-color: currentColor; }
+.trf-on > :not(.trf-tab) { opacity: .45; }
+.trf-hide { display: none !important; }
+.trf-view { width: 100%; color: inherit; font: 14px/1.4 system-ui, sans-serif; }
+.trf-status { padding: 14px 4px; opacity: .8; }
+.trf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(32%, 260px), 1fr)); gap: 1px; }
+.trf-card { position: relative; display: block; aspect-ratio: 9 / 14; overflow: hidden; background: #262626; color: #fff; text-decoration: none; }
+.trf-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.trf-card span { position: absolute; font-weight: 600; text-shadow: 0 1px 3px #000; }
+.trf-card .trf-date { top: 10px; left: 12px; }
+.trf-card .trf-score { top: 8px; right: 10px; padding: 2px 8px; border-radius: 99px; background: #000b; text-shadow: none; }
+.trf-card .trf-score.trf-high { background: #16a34a; }
+.trf-card .trf-plays { bottom: 10px; left: 12px; }
+.trf-card .trf-more { inset: 0; display: flex; justify-content: center; align-items: center; gap: 18px; background: #0006; opacity: 0; }
+.trf-card:hover .trf-more, .trf-card:focus-visible .trf-more { opacity: 1; }
+.trf-next { display: block; margin: 20px auto 40px; padding: 8px 16px; border: 0; border-radius: 8px; background: #4a5df9; color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer; }

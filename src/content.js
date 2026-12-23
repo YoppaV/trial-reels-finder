@@ -1,131 +1,119 @@
 (() => {
   const core = globalThis.TrialReelsCore;
-  // Instagram rotates this id from time to time; see "When it breaks" in the README.
-  const DOC_ID = '40242934402020099';
-  const QUERY = 'PolarisLoggedOutDesktopWWWProfileReelsTabContentQuery_connection';
   const APP_ID = '936619743392459';
   const PAGE_SIZE = 12;
-  const MAX_PAGES = 25;
+  const REQUESTS_PER_ROUND = 8;
+  const TRIALS_PER_ROUND = 10;
 
-  const es = navigator.language.startsWith('es');
-  const T = es ? {
-    find: 'Buscar trials', working: 'Buscando…', copy: 'Copiar enlaces', verify: 'Comprobar',
-    login: 'Inicia sesión en Instagram: hace falta tu cuadrícula para comparar.',
-    empty: 'Aún no hay reels en pantalla.',
-    status: (t, c, u) => `${t} trials en ${c} reels comparados.` + (u ? ` Quedan ${u} sin comparar: baja por la cuadrícula.` : ''),
-    http: (s) => `Instagram respondió ${s}. Me paro y no reintento.`,
-    changed: 'Instagram ha cambiado su respuesta. Revisa el repositorio.',
-    yes: 'Trial confirmado', no: 'No es trial', unknown: 'Sin dato', views: 'vistas',
-  } : {
-    find: 'Find trials', working: 'Searching…', copy: 'Copy links', verify: 'Verify',
-    login: 'Log in to Instagram: your grid is needed for the comparison.',
-    empty: 'No reels on screen yet.',
-    status: (t, c, u) => `${t} trials in ${c} compared reels.` + (u ? ` ${u} not compared yet: scroll down the grid.` : ''),
-    http: (s) => `Instagram answered ${s}. Stopping, no retry.`,
-    changed: 'Instagram changed its response. Check the repository.',
-    yes: 'Confirmed trial', no: 'Not a trial', unknown: 'No data', views: 'views',
+  // The two lists Instagram serves to visitors without an account.
+  // It rotates the docId values from time to time; see "When it breaks" in the README.
+  const LISTS = {
+    reels: {
+      path: 'reels/', suffix: 'clips_connection', docId: '40242934402020099',
+      query: 'PolarisLoggedOutDesktopWWWProfileReelsTabContentQuery_connection', variables: {},
+    },
+    posts: {
+      path: '', suffix: 'ordered_timeline_connection', docId: '28904005159232689',
+      query: 'PolarisLoggedOutDesktopWWWProfilePostsTabContentQuery_connection',
+      variables: { __relay_internal__pv__PolarisSEOIsCrawlerrelayprovider: false },
+    },
   };
 
-  let state = null;
-  let ui = null;
+  const es = (document.documentElement.lang || navigator.language).startsWith('es');
+  const T = es ? {
+    loading: 'Buscando trials…', more: 'Buscar más atrás',
+    found: (n, c, d) => `${n} trials en los últimos ${c} reels, desde el ${d}.`,
+    end: ' No hay más reels.',
+    http: (s) => `Instagram respondió ${s}. Me paro aquí.`,
+    unreadable: 'No se ha podido leer la lista pública. La cuenta puede ser privada o Instagram ha cambiado su respuesta.',
+    score: 'Visualizaciones comparadas con la mediana de los trials cargados',
+  } : {
+    loading: 'Looking for trials…', more: 'Search further back',
+    found: (n, c, d) => `${n} trials in the last ${c} reels, since ${d}.`,
+    end: ' No more reels.',
+    http: (s) => `Instagram answered ${s}. Stopping here.`,
+    unreadable: 'The public list could not be read. The account may be private, or Instagram changed its response.',
+    score: 'Views compared with the median of the loaded trials',
+  };
 
-  const profileFromPath = () => (location.pathname.match(/^\/([\w.]+)\/reels\/?$/) || [])[1] || null;
-  const loggedIn = () => /(?:^|; )ds_user_id=/.test(document.cookie);
-  const pause = () => new Promise((r) => setTimeout(r, 1500 + Math.random() * 700));
+  const NOT_PROFILES = new Set(['explore', 'reels', 'direct', 'accounts', 'stories', 'p', 'reel']);
+  let profile = null;
 
-  function readGrid() {
-    if (!state || profileFromPath() !== state.username) return;
-    const before = state.grid.size;
-    for (const a of document.querySelectorAll('main a[href*="/reel/"]')) {
-      const code = (a.getAttribute('href').match(/\/reel\/([\w-]+)/) || [])[1];
-      if (code) state.grid.add(code);
-    }
-    if (state.grid.size !== before && state.reels.length) render();
+  function usernameFromPath() {
+    const m = location.pathname.match(/^\/([\w.]+)\/(?:(?:reels|reposts|tagged|saved)\/)?$/);
+    return m && !NOT_PROFILES.has(m[1]) ? m[1] : null;
   }
 
+  function newProfile(username) {
+    const list = () => ({ items: [], cursor: null, started: false, ended: false });
+    return { username, reels: list(), posts: list(), grid: new Set(), active: false, busy: false, error: '', exhausted: false };
+  }
+
+  // ---- Requests. credentials: 'omit' sends no cookies: the account is never used. ----
+
   async function get(url, options) {
-    const res = await fetch(url, options);
+    const res = await fetch(url, { ...options, credentials: 'omit' });
     if (res.status !== 200) throw new Error(T.http(res.status));
     return res.text();
   }
 
-  // credentials: 'omit' sends no cookies, so these requests are not tied to the account.
-  async function firstPage(s) {
-    const html = await get(`/${s.username}/reels/`, { credentials: 'omit', headers: { accept: 'text/html' } });
-    const parsed = core.parseProfileHtml(html);
-    if (!parsed) throw new Error(T.changed);
-    s.lsd = parsed.lsd;
-    s.userId = parsed.userId;
-    addPage(s, parsed.connection);
-  }
-
-  async function nextPage(s) {
-    const text = await get('/api/graphql', {
-      method: 'POST',
-      credentials: 'omit',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-fb-lsd': s.lsd, 'x-ig-app-id': APP_ID },
-      body: new URLSearchParams({
-        lsd: s.lsd,
-        fb_api_caller_class: 'RelayModern',
-        fb_api_req_friendly_name: QUERY,
-        variables: JSON.stringify({ after: s.cursor, first: PAGE_SIZE, id: s.userId }),
-        doc_id: DOC_ID,
-      }),
-    });
+  async function loadPage(p, name) {
+    const spec = LISTS[name];
+    const list = p[name];
     let found = null;
-    try { found = core.findConnection(JSON.parse(text.split('\n')[0])); } catch { /* handled below */ }
-    if (!found) throw new Error(T.changed);
-    addPage(s, found.connection);
+    if (!list.started) {
+      found = core.parseProfileHtml(await get(`/${p.username}/${spec.path}`, { headers: { accept: 'text/html' } }), spec.suffix);
+      if (found) Object.assign(list, { started: true, lsd: found.lsd, userId: found.userId });
+    } else {
+      const text = await get('/api/graphql', {
+        method: 'POST',
+        headers: { 'content-type': 'application/x-www-form-urlencoded', 'x-fb-lsd': list.lsd, 'x-ig-app-id': APP_ID },
+        body: new URLSearchParams({
+          lsd: list.lsd,
+          fb_api_caller_class: 'RelayModern',
+          fb_api_req_friendly_name: spec.query,
+          variables: JSON.stringify({ after: list.cursor, first: PAGE_SIZE, id: list.userId, ...spec.variables }),
+          doc_id: spec.docId,
+        }),
+      });
+      try { found = core.findConnection(JSON.parse(text.split('\n')[0]), spec.suffix); } catch { /* handled below */ }
+    }
+    if (!found) throw new Error(T.unreadable);
+    const known = new Set(list.items.map((i) => i.code));
+    list.items.push(...core.toItems(found.connection).filter((i) => !known.has(i.code)));
+    const info = found.connection.page_info;
+    list.cursor = info.end_cursor;
+    list.ended = !info.has_next_page;
   }
 
-  function addPage(s, connection) {
-    const known = new Set(s.reels.map((r) => r.code));
-    s.reels.push(...core.toReels(connection).filter((r) => !known.has(r.code)));
-    const info = connection.page_info;
-    s.cursor = info && info.has_next_page ? info.end_cursor : null;
-  }
+  const results = (p) => core.classify(p.reels.items, p.posts.items, p.posts.ended || p.exhausted, p.grid);
+  const pause = () => new Promise((r) => setTimeout(r, 1300 + Math.random() * 700));
 
-  // The public list covers the grid once it goes past the last reel seen in it.
-  function gridCovered(s) {
-    const codes = new Set(s.reels.map((r) => r.code));
-    return [...s.grid].every((c) => codes.has(c));
-  }
-
-  async function search() {
-    const s = state;
-    if (s.busy) return;
-    if (!loggedIn()) return setStatus(T.login);
-    readGrid();
-    if (!s.grid.size) return setStatus(T.empty);
-    s.busy = true;
-    ui.find.disabled = true;
-    ui.find.textContent = T.working;
+  // One round: ask for whichever list is behind until there are enough new trials.
+  async function search(p) {
+    if (p.busy || p.error || p.exhausted) return;
+    p.busy = true;
+    const before = results(p).trials.length;
+    render(p);
     try {
-      if (!s.reels.length) await firstPage(s);
-      for (let i = 0; i < MAX_PAGES && s === state && s.cursor && !gridCovered(s); i++) {
-        render();
+      if (!p.reels.started) await Promise.all([loadPage(p, 'reels'), loadPage(p, 'posts')]);
+      for (let i = 0; i < REQUESTS_PER_ROUND; i++) {
+        const wanted = p.reels.items.length ? core.nextList(p.reels, p.posts) : null;
+        if (!wanted) { p.exhausted = true; break; }
+        if (results(p).trials.length - before >= TRIALS_PER_ROUND || !p.active || p !== profile) break;
+        render(p);
         await pause();
-        await nextPage(s);
+        await loadPage(p, wanted);
       }
-      if (s === state) render();
     } catch (e) {
-      if (s === state) { if (s.reels.length) render(); setStatus(e.message); }
-    } finally {
-      s.busy = false;
-      if (s === state) { ui.find.disabled = false; ui.find.textContent = T.find; }
+      p.error = e.message;
     }
+    p.auto = results(p).trials.length > before;
+    p.busy = false;
+    render(p);
   }
 
-  // Only on click: this one does use the session, like opening the reel.
-  async function verify(code, button) {
-    button.disabled = true;
-    try {
-      const flag = core.readTrialFlag(await get(`/reel/${code}/`, { headers: { accept: 'text/html' } }), code);
-      button.textContent = flag === true ? T.yes : flag === false ? T.no : T.unknown;
-    } catch (e) {
-      button.textContent = e.message;
-    }
-  }
+  // ---- Interface ----
 
   function el(tag, props = {}, ...children) {
     const node = Object.assign(document.createElement(tag), props);
@@ -133,57 +121,132 @@
     return node;
   }
 
-  function buildUi() {
-    const host = el('div', { id: 'trial-reels-finder' });
-    const shadow = host.attachShadow({ mode: 'open' });
-    const style = el('style', { textContent: `
-      .box{position:fixed;right:16px;top:16px;width:300px;max-height:75vh;display:flex;flex-direction:column;gap:8px;
-        background:#fff;color:#111;border:1px solid #ccc;border-radius:12px;padding:12px;z-index:99999;
-        font:13px/1.4 system-ui,sans-serif;box-shadow:0 4px 16px #0004}
-      .bar{display:flex;gap:8px} button{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid #bbb;background:#f3f3f3;color:#111;cursor:pointer}
-      button:disabled{opacity:.6;cursor:default} .list{overflow:auto;display:flex;flex-direction:column;gap:8px}
-      .item{display:flex;gap:8px;align-items:center} img{width:54px;height:96px;object-fit:cover;border-radius:6px;background:#ddd}
-      a{color:#0645ad;font-weight:600} .info{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
-      @media(prefers-color-scheme:dark){.box{background:#1c1c1e;color:#eee;border-color:#444}button{background:#333;color:#eee;border-color:#555}a{color:#8ab4f8}}` });
-    const find = el('button', { textContent: T.find, onclick: search });
-    const copy = el('button', { textContent: T.copy, hidden: true, onclick: () => navigator.clipboard.writeText(
-      core.classify(state.reels, state.grid).trials.map((r) => `https://www.instagram.com/reel/${r.code}/`).join('\n')) });
-    const status = el('div');
-    const list = el('div', { className: 'list' });
-    shadow.append(style, el('div', { className: 'box' }, el('div', { className: 'bar' }, find, copy), status, list));
-    document.body.append(host);
-    return { host, find, copy, status, list, rows: new Map() };
+  const compact = (n) => new Intl.NumberFormat(es ? 'es' : 'en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+
+  const tab = el('button', { className: 'trf-tab', type: 'button', textContent: '🧪 Trials', onclick: open });
+  tab.setAttribute('aria-pressed', 'false');
+  const status = el('div', { className: 'trf-status' });
+  status.setAttribute('role', 'status');
+  const grid = el('div', { className: 'trf-grid' });
+  const next = el('button', { className: 'trf-next', type: 'button', textContent: T.more, onclick: () => search(profile) });
+  const view = el('section', { className: 'trf-view' }, status, grid, next);
+  let cards = new Map();
+
+  new IntersectionObserver((entries) => {
+    if (entries.at(-1).isIntersecting && profile && profile.active && profile.auto) search(profile);
+  }, { rootMargin: '600px' }).observe(next);
+
+  function card(r) {
+    const score = el('span', { className: 'trf-score', title: T.score });
+    const node = el('a', { className: 'trf-card', href: `/reel/${r.code}/`, target: '_blank', rel: 'noopener' },
+      ...(r.thumb ? [el('img', { src: r.thumb, alt: '', loading: 'lazy' })] : []),
+      el('span', { className: 'trf-more', textContent: `♥ ${compact(r.likes ?? 0)}   💬 ${compact(r.comments ?? 0)}` }),
+      el('span', { className: 'trf-date', textContent: core.shortcodeToDate(r.code).toLocaleDateString(es ? 'es' : 'en', { day: 'numeric', month: 'short' }) }),
+      score,
+      el('span', { className: 'trf-plays', textContent: r.plays === null ? '' : `▷ ${compact(r.plays)}` }));
+    return { node, score };
   }
 
-  function setStatus(text) { ui.status.textContent = text; }
-
-  function row(r) {
-    const check = el('button', { textContent: T.verify });
-    check.onclick = () => verify(r.code, check);
-    const info = el('div', { className: 'info' },
-      el('a', { href: `https://www.instagram.com/reel/${r.code}/`, target: '_blank', rel: 'noopener', textContent: r.code }),
-      el('span', { textContent: `${core.shortcodeToDate(r.code).toLocaleDateString()} · ${(r.plays ?? 0).toLocaleString()} ${T.views}` }),
-      check);
-    return el('div', { className: 'item' }, ...(r.thumb ? [el('img', { src: r.thumb, alt: '' })] : []), info);
+  function render(p) {
+    if (p !== profile) return;
+    const { trials, compared } = results(p);
+    const typical = core.median(trials.map((r) => r.plays));
+    trials.forEach((r, i) => {
+      if (!cards.has(r.code)) cards.set(r.code, card(r));
+      const { node, score } = cards.get(r.code);
+      const ratio = typical && r.plays !== null ? r.plays / typical : null;
+      score.hidden = ratio === null;
+      if (ratio !== null) score.textContent = `${ratio.toLocaleString(es ? 'es' : 'en', { maximumFractionDigits: ratio < 1 ? 2 : 1 })}x`;
+      score.classList.toggle('trf-high', ratio >= 2);
+      if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] || null);
+    });
+    while (grid.childElementCount > trials.length) grid.lastChild.remove();
+    const summary = compared
+      ? T.found(trials.length, compared, core.shortcodeToDate(p.reels.items[compared - 1].code).toLocaleDateString(es ? 'es' : 'en'))
+      : '';
+    status.textContent = [summary + (p.exhausted ? T.end : ''), p.busy ? T.loading : '', p.error].filter(Boolean).join(' ');
+    next.style.display = p.exhausted || p.error || p.busy ? 'none' : '';
   }
 
-  function render() {
-    const { trials, compared, unknown } = core.classify(state.reels, state.grid);
-    for (const r of trials) if (!ui.rows.has(r.code)) ui.rows.set(r.code, row(r));
-    const nodes = trials.map((r) => ui.rows.get(r.code));
-    if (nodes.length !== ui.list.childElementCount || nodes.some((n, i) => n !== ui.list.children[i])) ui.list.replaceChildren(...nodes);
-    ui.copy.hidden = !trials.length;
-    setStatus(T.status(trials.length, compared, unknown));
-  }
+  const tablist = () => document.querySelector('main [role="tablist"]');
 
-  // Instagram changes page without reloading, so the path is polled.
-  setInterval(() => {
-    const username = profileFromPath();
-    if (username !== (state && state.username)) {
-      if (ui) ui.host.remove();
-      state = username ? { username, grid: new Set(), reels: [], cursor: null, busy: false } : null;
-      ui = username ? buildUi() : null;
+  // The tabs' block and the block with their content are siblings some levels up.
+  function tabsBlock(tabs) {
+    let node = tabs;
+    while (node.parentElement && node.parentElement.tagName !== 'MAIN') {
+      if ([...node.parentElement.children].some((c) => c !== node && c !== view && node.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)) return node;
+      node = node.parentElement;
     }
-    readGrid();
-  }, 300);
+    return tabs;
+  }
+
+  function open() {
+    const p = profile;
+    if (!p) return;
+    // On the Reels tab the page's own grid also helps to discard false positives.
+    const reelsTab = tablist().querySelector(`a[href$="/${p.username}/reels/"]`);
+    if (reelsTab && !location.pathname.endsWith('/reels/')) reelsTab.click();
+    p.active = true;
+    sync();
+    render(p);
+    if (!p.reels.started) search(p);
+  }
+
+  function close() {
+    if (!profile || !profile.active) return;
+    profile.active = false;
+    sync();
+  }
+
+  // Instagram redraws its page at will, so the tab and the view are put back when missing.
+  function sync() {
+    const tabs = tablist();
+    if (!profile || !tabs) { view.remove(); return; }
+    if (tab.parentElement !== tabs) tabs.append(tab);
+    tabs.classList.toggle('trf-on', profile.active);
+    tab.setAttribute('aria-pressed', String(profile.active));
+    const block = tabsBlock(tabs);
+    if (profile.active && block.nextElementSibling !== view) block.after(view);
+    if (!profile.active) view.remove();
+    // Depending on the page, the native content hangs from this level or from a higher one.
+    for (let level = block; level && level.tagName !== 'MAIN'; level = level.parentElement) {
+      for (let s = level.nextElementSibling; s; s = s.nextElementSibling) {
+        if (s !== view) s.classList.toggle('trf-hide', profile.active);
+      }
+    }
+  }
+
+  function readGrid() {
+    if (!location.pathname.endsWith('/reels/')) return;
+    const before = profile.grid.size;
+    for (const a of document.querySelectorAll('main a[href*="/reel/"]:not(.trf-card)')) {
+      // Without an account the page's own grid includes the trials, so it proves nothing.
+      if (!/(?:^|; )ds_user_id=/.test(document.cookie)) return;
+      const code = (a.getAttribute('href').match(/\/reel\/([\w-]+)/) || [])[1];
+      if (code) profile.grid.add(code);
+    }
+    if (profile.active && profile.grid.size !== before) render(profile);
+  }
+
+  document.addEventListener('click', (e) => {
+    const link = e.isTrusted && e.target.closest && e.target.closest('main [role="tablist"] a');
+    if (link) close();
+  }, true);
+
+  function tick() {
+    const username = usernameFromPath();
+    if (username !== (profile && profile.username)) {
+      close();
+      profile = username ? newProfile(username) : null;
+      cards = new Map();
+      grid.replaceChildren();
+    }
+    sync();
+    if (profile) readGrid();
+  }
+
+  // Touching the page before Instagram finishes building it makes it redraw everything.
+  const start = () => setTimeout(() => setInterval(tick, 300), 1000);
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
 })();

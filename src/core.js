@@ -10,76 +10,80 @@
     return new Date(Number((n >> 23n) + IG_EPOCH_MS));
   }
 
-  function* walk(value) {
-    if (!value || typeof value !== 'object') return;
-    yield value;
-    for (const key in value) yield* walk(value[key]);
-  }
-
-  // The key is "clips_connection" in some responses and "polaris_clips_connection" in others.
-  function findConnection(json) {
-    for (const node of walk(json)) {
-      for (const key in node) {
-        if (key.endsWith('clips_connection') && node[key] && Array.isArray(node[key].edges)) {
-          return { userId: node.id || null, connection: node[key] };
-        }
-      }
+  // The list hangs from the user object, under a key that ends in `suffix`.
+  function findConnection(json, suffix) {
+    if (!json || typeof json !== 'object') return null;
+    for (const key in json) {
+      const value = json[key];
+      if (key.endsWith(suffix) && value && Array.isArray(value.edges)) return { userId: json.id || null, connection: value };
+      const found = findConnection(value, suffix);
+      if (found) return found;
     }
     return null;
   }
 
-  function toReels(connection) {
+  function parseProfileHtml(html, suffix) {
+    const lsd = (html.match(/"LSD",\[\],\{"token":"([^"]+)"/) || [])[1] || null;
+    for (const [, body] of html.matchAll(/<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
+      if (!body.includes(suffix)) continue;
+      const found = findConnection(JSON.parse(body), suffix);
+      if (found) return { lsd, ...found };
+    }
+    return null;
+  }
+
+  function toItems(connection) {
     return connection.edges.map(({ node }) => {
       const m = node.media || node;
       return {
         code: m.code,
         plays: m.play_count ?? null,
         likes: m.like_count ?? null,
+        comments: m.comment_count ?? null,
         thumb: m.display_uri || null,
-        pinned: (m.clips_tab_pinned_user_ids || []).length > 0,
       };
     });
   }
 
-  function* jsonScripts(html) {
-    for (const [, body] of html.matchAll(/<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
-      try { yield JSON.parse(body); } catch { /* not a data script */ }
-    }
+  // Pinned items open each list out of date order. A few days of slack allow for
+  // reels uploaded some time before they were published.
+  const MAX_PINNED = 6;
+  const SLACK_MS = 3 * 24 * 3600 * 1000;
+  function pinnedCodes(items) {
+    const dates = items.map((i) => shortcodeToDate(i.code).getTime());
+    const isPinned = (_, i) => dates.slice(i + 1).some((d) => d - dates[i] > SLACK_MS);
+    return new Set(items.slice(0, MAX_PINNED).filter(isPinned).map((i) => i.code));
   }
 
-  function parseProfileHtml(html) {
-    const lsd = (html.match(/"LSD",\[\],\{"token":"([^"]+)"/) || [])[1] || null;
-    for (const json of jsonScripts(html)) {
-      const found = findConnection(json);
-      if (found) return { lsd, ...found };
-    }
-    return null;
+  // Trials are in the public Reels list and not in the public Posts list. Both share the
+  // same order, so a reel is only judged once a later one has been found in Posts.
+  function classify(reels, posts, postsEnded, gridCodes) {
+    const postCodes = new Set(posts.map((p) => p.code));
+    const pinned = new Set([...pinnedCodes(reels), ...pinnedCodes(posts)]);
+    let compared = 0;
+    if (postsEnded) compared = reels.length;
+    else reels.forEach((r, i) => { if (postCodes.has(r.code) && !pinned.has(r.code)) compared = i + 1; });
+    const isTrial = (r) => !postCodes.has(r.code) && !pinned.has(r.code) && !gridCodes.has(r.code);
+    return { trials: reels.slice(0, compared).filter(isTrial), compared };
   }
 
-  // Both lists share the same order, so a reel is only judged when a later one was
-  // already seen in the grid. Anything after that point is unknown, not a trial.
-  function classify(publicReels, gridCodes) {
-    let last = -1;
-    publicReels.forEach((r, i) => { if (!r.pinned && gridCodes.has(r.code)) last = i; });
-    const missing = (r) => !r.pinned && !gridCodes.has(r.code);
-    return {
-      trials: publicReels.slice(0, last + 1).filter(missing),
-      compared: last + 1,
-      unknown: publicReels.length - (last + 1),
-    };
+  // Which list to ask for next: the one that reaches less far back. null when done.
+  function nextList(reels, posts) {
+    const oldest = (list) => shortcodeToDate(list.items.at(-1).code);
+    if (reels.ended && (posts.ended || oldest(posts) < oldest(reels))) return null;
+    if (reels.ended) return 'posts';
+    if (posts.ended || !posts.items.length) return 'reels';
+    return oldest(reels) < oldest(posts) ? 'posts' : 'reels';
   }
 
-  // The reel's own page states the flag. Returns true, false, or null if absent.
-  function readTrialFlag(html, code) {
-    for (const json of jsonScripts(html)) {
-      for (const node of walk(json)) {
-        if (node.code === code && typeof node.is_active_trial === 'boolean') return node.is_active_trial;
-      }
-    }
-    return null;
+  function median(numbers) {
+    const s = numbers.filter((n) => n !== null).sort((a, b) => a - b);
+    if (s.length < 5) return null;
+    const mid = s.length >> 1;
+    return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
-  const api = { shortcodeToDate, findConnection, toReels, parseProfileHtml, classify, readTrialFlag };
+  const api = { shortcodeToDate, findConnection, parseProfileHtml, toItems, pinnedCodes, classify, nextList, median };
   if (typeof module !== 'undefined') module.exports = api;
   else root.TrialReelsCore = api;
 })(globalThis);

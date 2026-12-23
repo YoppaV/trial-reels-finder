@@ -1,6 +1,6 @@
 # Trial Reels Finder
 
-Chrome extension that shows which public reels of an Instagram profile are **trial reels**: the ones a creator shows to non-followers first and that do not appear in the profile grid.
+Chrome extension that adds a **Trials** tab to Instagram profiles, with the trial reels of any public account: the ones a creator shows to non-followers first and that do not appear on the profile.
 
 [Leer en español](README.es.md)
 
@@ -12,43 +12,42 @@ Chrome extension that shows which public reels of an Instagram profile are **tri
 
 ## Use
 
-1. Log in to Instagram and open `instagram.com/<user>/reels/`.
-2. Click **Find trials** in the panel.
-3. Scroll down the grid and click again to go further back.
-4. **Verify** opens the reel's page in the background and reads its trial flag.
+Open any public profile and click **Trials**, next to Posts and Reels. Scroll down to load older ones. It works with or without an Instagram session.
+
+Each reel shows its date, its views and a score: its views divided by the median of the loaded trials. `2x` or more is highlighted.
 
 ## How it works
 
-Instagram answers the Reels tab in two ways:
+Instagram serves two lists to visitors without an account:
 
-| | Query | Trial reels |
-|---|---|---|
-| Logged in | `PolarisProfileReelsTabContentQuery` | left out by the server |
-| Logged out | `PolarisLoggedOutDesktopWWWProfileReelsTabContentQuery` | included, without a mark |
+| Public list | Trial reels |
+|---|---|
+| Reels tab (`PolarisLoggedOutDesktopWWWProfileReelsTabContentQuery`) | included, without a mark |
+| Posts tab (`PolarisLoggedOutDesktopWWWProfilePostsTabContentQuery`) | left out |
 
-The extension requests the logged-out list without cookies and compares it with the grid already on your screen. Reels in the first and not in the second are trials. A reel is only judged when a later one has been seen in the grid; the rest are counted as not compared.
+The extension requests both without cookies. Reels in the first and not in the second are trials. A reel is only judged once a later one has been found in Posts.
 
-The mark itself is `is_active_trial`, and it is only present when logged in. **Verify** reads it from the reel's page.
+A reel published only to the Reels tab is also missing from Posts. If you are logged in, the ones already drawn in the page's own Reels grid are discarded, because Instagram leaves trials out of that grid.
 
 ### Checked on 23 December 2026, three public accounts
 
-- 25 of 25 reels found this way had `is_active_trial: true`; 6 of 6 ordinary reels had `false`.
+- Against the logged-in Reels tab, 140 of 142 results were trials. The other 2 were reels published only to the Reels tab.
+- Instagram's own mark, `is_active_trial`, was `true` in 25 of 25 of those trials and `false` in 6 of 6 ordinary reels.
 - Old trials are listed too: the oldest one checked was five months old.
 
 ## Limits
 
 - A trial that was later shared with everyone becomes an ordinary reel and cannot be told apart.
-- Deleted reels do not appear.
-- Scrolling very fast can skip rows of the grid and give a false result. Use **Verify** when in doubt.
-- Private accounts are not supported.
+- Reels published only to the Reels tab can appear as trials, mostly the older ones or without a session.
+- Deleted reels and private accounts are not available.
 
 ## Privacy
 
-There is no server and nothing is collected. The searches carry no cookies. Only **Verify** uses your session, and only when you click it.
+There is no server and nothing is collected. Requests carry no cookies, so your account is never used.
 
 ## When it breaks
 
-These are internal Instagram requests and they change without notice. If the first 12 reels load but the next page fails, the `DOC_ID` in `src/content.js` has probably changed: open a profile's Reels tab in a private window, scroll, and copy the `doc_id` of the request named in `QUERY`.
+These are internal Instagram requests and they change without notice. If the first reels load but the next page fails, a `docId` in `src/content.js` has probably changed: open a profile in a private window, load more items in that tab, and copy the `doc_id` of the request named in `query`.
 
 The extension waits between pages, stops at the first error and does not retry. Please keep it that way.
 
