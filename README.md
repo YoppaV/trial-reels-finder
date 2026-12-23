@@ -4,15 +4,21 @@ Chrome extension that adds a **Trials** tab to Instagram profiles, with the tria
 
 [Leer en español](README.es.md)
 
+![Trials tab on a profile](docs/grid.png)
+
+![A trial open in the viewer](docs/viewer.png)
+
+*Demo profile with made-up data.*
+
 ## Install
 
-1. Download this repository.
+1. Download this repository (**Code → Download ZIP**) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the folder.
 
 ## Use
 
-Open any public profile and click the flask icon, next to Posts and Reels. Scroll down to load older ones, up to the full history. It works with or without an Instagram session.
+Open any public profile and click the eye icon, next to Posts and Reels. Scroll down to load older ones, up to the full history. It works with or without an Instagram session.
 
 Click a trial to watch it without leaving the profile, with its caption, public comments, views, likes, engagement and length. The arrow keys move to the next one.
 
@@ -45,13 +51,17 @@ A reel published only to the Reels tab is also missing from Posts. If you are lo
 
 ## Privacy
 
-There is no server and nothing is collected. Requests carry no cookies, so your account is never used.
+There is no server and nothing is collected. The extension's own requests go straight to Instagram from your connection, without cookies, so they are not tied to your account.
+
+If you are logged in and open Trials from another tab of the profile, the extension switches to the Reels tab first. Instagram then loads its own grid with your session, as if you had clicked it.
+
+Results are kept in memory for 30 minutes and disappear when the page is reloaded or closed.
 
 ## When it breaks
 
 These are internal Instagram requests and they change without notice. If the first reels load but the next page fails, a `docId` in `src/content.js` has probably changed: open a profile in a private window, load more items in that tab, and copy the `doc_id` of the request named in `query`.
 
-The extension waits between pages, stops at the first error and does not retry. Please keep it that way.
+The extension waits between pages, stops at the first error and only goes on if you press **Try again**. Please keep it that way: too many requests in a row lead to a 429 error.
 
 ## Disclaimer
 

@@ -3,7 +3,8 @@
   const APP_ID = '936619743392459';
   const PAGE_SIZE = 50;
   const REQUESTS_PER_ROUND = 20;
-  const TRIALS_PER_ROUND = 60;
+  const TRIALS_PER_ROUND = 20;
+  const KEEP_MS = 30 * 60 * 1000; // how long a visited profile is remembered, in memory only
 
   // The two lists Instagram serves to visitors without an account.
   // It rotates the docId values from time to time; see "When it breaks" in the README.
@@ -21,7 +22,7 @@
 
   const es = (document.documentElement.lang || navigator.language).startsWith('es');
   const T = es ? {
-    tab: 'Trials', more: 'Buscar más atrás',
+    tab: 'Trials', more: 'Buscar más atrás', retry: 'Reintentar',
     count: (n) => (n === 1 ? '1 trial' : `${n} trials`),
     range: (c, d) => `entre ${c} reels, desde el ${d}`,
     all: (c) => `entre sus ${c} reels, historial completo`,
@@ -37,7 +38,7 @@
     reelUnreadable: 'Instagram no enseña este vídeo fuera de su página. Ábrelo en Instagram para verlo.',
     reelHttp: (s) => `Instagram ha respondido con un error (${s}). Prueba más tarde.`,
   } : {
-    tab: 'Trials', more: 'Search further back',
+    tab: 'Trials', more: 'Search further back', retry: 'Try again',
     count: (n) => (n === 1 ? '1 trial' : `${n} trials`),
     range: (c, d) => `among ${c} reels, since ${d}`,
     all: (c) => `among all ${c} reels, full history`,
@@ -55,6 +56,7 @@
   };
 
   const NOT_PROFILES = new Set(['explore', 'reels', 'direct', 'accounts', 'stories', 'p', 'reel']);
+  const visited = new Map();
   let profile = null;
 
   const loggedIn = () => /(?:^|; )ds_user_id=/.test(document.cookie);
@@ -66,7 +68,16 @@
 
   function newProfile(username) {
     const list = () => ({ items: [], cursor: null, started: false, ended: false });
-    return { username, reels: list(), posts: list(), grid: new Set(), active: false, busy: false, error: '', exhausted: false };
+    return { username, since: Date.now(), reels: list(), posts: list(), grid: new Set(), active: false, busy: false, error: '', exhausted: false };
+  }
+
+  // Coming back to a profile shows what was already found instead of asking for it again.
+  function profileOf(username) {
+    const known = visited.get(username);
+    if (known && Date.now() - known.since < KEEP_MS) return known;
+    const fresh = newProfile(username);
+    visited.set(username, fresh);
+    return fresh;
   }
 
   // ---- Requests. credentials: 'omit' sends no cookies: the account is never used. ----
@@ -116,7 +127,7 @@
     const before = results(p).trials.length;
     render(p);
     try {
-      if (!p.reels.started) await Promise.all([loadPage(p, 'reels'), loadPage(p, 'posts')]);
+      await Promise.all(['reels', 'posts'].filter((name) => !p[name].started).map((name) => loadPage(p, name)));
       for (let i = 0; i < REQUESTS_PER_ROUND; i++) {
         const wanted = p.reels.items.length ? core.nextList(p.reels, p.posts) : null;
         if (!wanted) { p.exhausted = true; break; }
@@ -159,12 +170,12 @@
 
   const GRADIENT = ['linearGradient', { id: 'trf-gradient', gradientUnits: 'userSpaceOnUse', x1: 3, y1: 4, x2: 21, y2: 21 },
     ['stop', { offset: 0, 'stop-color': '#7c5cff' }], ['stop', { offset: 1, 'stop-color': '#ff4d9d' }]];
-  const FLASK = 'M9.5 2.5v6L3.9 17.9A2.4 2.4 0 0 0 6 21.5h12a2.4 2.4 0 0 0 2.1-3.6L14.5 8.5v-6';
+  const EYE = 'M1.7 12S5.3 4.8 12 4.8 22.3 12 22.3 12 18.7 19.2 12 19.2 1.7 12 1.7 12Z';
   const LINE = { class: 'trf-line', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-  const flask = (width) => svg(GRADIENT,
-    ['path', { class: 'trf-fill', d: `${FLASK}Z`, fill: 'url(#trf-gradient)' }],
-    ['path', { ...LINE, 'stroke-width': width, d: `M8 2.5h8M9.5 2.5${FLASK.slice(8)}` }],
-    ['path', { class: 'trf-play', d: 'M10.3 12.7v4.6a.6.6 0 0 0 .9.5l3.9-2.3a.6.6 0 0 0 0-1l-3.9-2.3a.6.6 0 0 0-.9.5Z' }]);
+  const eye = (width) => svg(GRADIENT,
+    ['path', { class: 'trf-fill', d: EYE, fill: 'url(#trf-gradient)' }],
+    ['path', { ...LINE, 'stroke-width': width, d: EYE }],
+    ['path', { class: 'trf-play', d: 'M10 9.2v5.6a.7.7 0 0 0 1.1.6l4.4-2.8a.7.7 0 0 0 0-1.2l-4.4-2.8a.7.7 0 0 0-1.1.6Z' }]);
   const ICONS = {
     play: ['path', { ...LINE, d: 'M6 4.3v15.4a1 1 0 0 0 1.5.900l13-7.7a1 1 0 0 0 0-1.8l-13-7.7A1 1 0 0 0 6 4.3Z' }],
     heart: ['path', { d: 'M12 21.3C5.5 16.3 2 13 2 8.8 2 5.7 4.4 3.4 7.3 3.4c1.9 0 3.6 1 4.7 2.7 1.1-1.7 2.8-2.7 4.7-2.7C19.6 3.4 22 5.7 22 8.8c0 4.2-3.5 7.5-10 12.5Z' }],
@@ -180,7 +191,7 @@
   // Cards show the year only when it is not the current one.
   const cardDate = (d) => (d.getFullYear() === new Date().getFullYear() ? d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : longDate(d));
 
-  const tab = el('button', { className: 'trf-tab', type: 'button', title: T.tab, onclick: open }, flask(2));
+  const tab = el('button', { className: 'trf-tab', type: 'button', title: T.tab, onclick: open }, eye(2));
   tab.setAttribute('role', 'tab');
   tab.setAttribute('aria-label', T.tab);
   const holder = el('div', {}, tab);
@@ -190,8 +201,8 @@
   status.setAttribute('role', 'status');
   const grid = el('div', { className: 'trf-grid' });
   const skeletons = Array.from({ length: 5 }, () => el('div', { className: 'trf-skeleton' }));
-  const empty = el('div', { className: 'trf-empty', hidden: true }, flask(1), el('b', { textContent: T.empty }), el('span', { className: 'trf-detail', textContent: T.emptyDetail }));
-  const next = el('button', { className: 'trf-next', type: 'button', textContent: T.more, onclick: () => search(profile) });
+  const empty = el('div', { className: 'trf-empty', hidden: true }, eye(1), el('b', { textContent: T.empty }), el('span', { className: 'trf-detail', textContent: T.emptyDetail }));
+  const next = el('button', { className: 'trf-next', type: 'button', onclick: () => { profile.error = ''; search(profile); } });
   const view = el('section', { className: 'trf-view' }, el('div', { className: 'trf-bar' }), status, grid, empty, next);
   let cards = new Map();
 
@@ -242,7 +253,8 @@
       : p.exhausted ? T.all(compared) : T.range(compared, longDate(core.shortcodeToDate(p.reels.items[compared - 1].code)));
     detail.textContent = [range, p.error].filter(Boolean).join('. ');
     if (shown) following.hidden = trials.length === 0 || trials.at(-1).code === shown;
-    next.hidden = p.exhausted || Boolean(p.error) || p.busy;
+    next.hidden = p.exhausted || p.busy;
+    next.textContent = p.error ? T.retry : T.more;
   }
 
   // ---- Viewer: one trial with its video and its numbers, like Instagram's own. ----
@@ -434,7 +446,7 @@
     if (username !== (profile && profile.username)) {
       viewer.close();
       close();
-      profile = username ? newProfile(username) : null;
+      profile = username ? profileOf(username) : null;
       cards = new Map();
       grid.replaceChildren();
     }
