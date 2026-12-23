@@ -30,6 +30,12 @@
     http: (s) => `Instagram ha respondido con un error (${s}) y la búsqueda se ha parado. Prueba más tarde.`,
     unreadable: 'No se ha podido leer la lista pública. La cuenta puede ser privada o Instagram ha cambiado su respuesta.',
     score: 'Visualizaciones comparadas con la mediana de los trials cargados',
+    views: 'Visualizaciones', likes: 'Me gusta', comments: 'Comentarios', rate: 'Interacción', ratio: 'Frente a la mediana', length: 'Duración',
+    rateHelp: 'Me gusta y comentarios entre visualizaciones',
+    partial: (n, all) => (n ? `Se ven ${n} de ${all} comentarios. El resto, en Instagram.` : 'Instagram solo enseña estos comentarios en su página.'),
+    openReel: 'Abrir en Instagram', close: 'Cerrar', prev: 'Trial anterior', following: 'Trial siguiente',
+    reelUnreadable: 'Instagram no enseña este vídeo fuera de su página. Ábrelo en Instagram para verlo.',
+    reelHttp: (s) => `Instagram ha respondido con un error (${s}). Prueba más tarde.`,
   } : {
     tab: 'Trials', more: 'Search further back',
     count: (n) => (n === 1 ? '1 trial' : `${n} trials`),
@@ -40,6 +46,12 @@
     http: (s) => `Instagram answered with an error (${s}) and the search stopped. Try again later.`,
     unreadable: 'The public list could not be read. The account may be private, or Instagram changed its response.',
     score: 'Views compared with the median of the loaded trials',
+    views: 'Views', likes: 'Likes', comments: 'Comments', rate: 'Engagement', ratio: 'Versus median', length: 'Length',
+    rateHelp: 'Likes and comments divided by views',
+    partial: (n, all) => (n ? `Showing ${n} of ${all} comments. The rest are on Instagram.` : 'Instagram only shows these comments on its own page.'),
+    openReel: 'Open on Instagram', close: 'Close', prev: 'Previous trial', following: 'Next trial',
+    reelUnreadable: 'Instagram does not show this video outside its own page. Open it on Instagram to watch it.',
+    reelHttp: (s) => `Instagram answered with an error (${s}). Try again later.`,
   };
 
   const NOT_PROFILES = new Set(['explore', 'reels', 'direct', 'accounts', 'stories', 'p', 'reel']);
@@ -59,9 +71,9 @@
 
   // ---- Requests. credentials: 'omit' sends no cookies: the account is never used. ----
 
-  async function get(url, options) {
+  async function get(url, options, httpError = T.http) {
     const res = await fetch(url, { ...options, credentials: 'omit' });
-    if (res.status !== 200) throw new Error(T.http(res.status));
+    if (res.status !== 200) throw new Error(httpError(res.status));
     return res.text();
   }
 
@@ -156,6 +168,9 @@
   const ICONS = {
     play: ['path', { ...LINE, d: 'M6 4.3v15.4a1 1 0 0 0 1.5.900l13-7.7a1 1 0 0 0 0-1.8l-13-7.7A1 1 0 0 0 6 4.3Z' }],
     heart: ['path', { d: 'M12 21.3C5.5 16.3 2 13 2 8.8 2 5.7 4.4 3.4 7.3 3.4c1.9 0 3.6 1 4.7 2.7 1.1-1.7 2.8-2.7 4.7-2.7C19.6 3.4 22 5.7 22 8.8c0 4.2-3.5 7.5-10 12.5Z' }],
+    close: ['path', { ...LINE, d: 'M4 4l16 16M20 4L4 20' }],
+    left: ['path', { ...LINE, d: 'M15 5l-7 7 7 7' }],
+    right: ['path', { ...LINE, d: 'M9 5l7 7-7 7' }],
     comment: ['path', { d: 'M12 2a10 10 0 1 0 4.9 18.7l4.2 1.2a.7.7 0 0 0 .900-.900l-1.2-4.2A10 10 0 0 0 12 2Z' }],
   };
 
@@ -193,6 +208,11 @@
       el('span', { className: 'trf-info' }, ...(r.plays === null ? [] : [svg(ICONS.play), el('b', { textContent: compact(r.plays) })]),
         el('time', { textContent: cardDate(core.shortcodeToDate(r.code)) })),
       score);
+    node.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // new tab, as with any link
+      e.preventDefault();
+      showReel(r.code);
+    });
     return { node, score };
   }
 
@@ -204,9 +224,9 @@
     trials.forEach((r, i) => {
       if (!cards.has(r.code)) cards.set(r.code, card(r));
       const { node, score } = cards.get(r.code);
-      const ratio = typical && r.plays !== null ? r.plays / typical : null;
+      const ratio = ratioOf(r, typical);
       score.hidden = ratio === null;
-      if (ratio !== null) score.textContent = `${ratio.toLocaleString(locale, { maximumFractionDigits: ratio < 1 ? 2 : 1 })}x`;
+      if (ratio !== null) score.textContent = times(ratio);
       score.classList.toggle('trf-high', ratio >= 2);
       if (grid.children[i] !== node) grid.insertBefore(node, grid.children[i] || null);
     });
@@ -221,7 +241,122 @@
     const range = !compared ? (p.busy ? T.loading : '')
       : p.exhausted ? T.all(compared) : T.range(compared, longDate(core.shortcodeToDate(p.reels.items[compared - 1].code)));
     detail.textContent = [range, p.error].filter(Boolean).join('. ');
+    if (shown) following.hidden = trials.length === 0 || trials.at(-1).code === shown;
     next.hidden = p.exhausted || Boolean(p.error) || p.busy;
+  }
+
+  // ---- Viewer: one trial with its video and its numbers, like Instagram's own. ----
+
+  const ratioOf = (r, typical) => (typical && r.plays !== null ? r.plays / typical : null);
+  const times = (ratio) => `${ratio.toLocaleString(locale, { maximumFractionDigits: ratio < 1 ? 2 : 1 })}x`;
+  const button = (className, label, icon, onclick) => {
+    const node = el('button', { className, type: 'button', title: label, onclick }, svg(ICONS[icon]));
+    node.setAttribute('aria-label', label);
+    return node;
+  };
+
+  const stage = el('div', { className: 'trf-stage' });
+  const panel = el('div', { className: 'trf-panel' });
+  const previous = button('trf-arrow trf-prev', T.prev, 'left', () => step(-1));
+  const following = button('trf-arrow trf-following', T.following, 'right', () => step(1));
+  const viewer = el('dialog', { className: 'trf-viewer' }, el('div', { className: 'trf-box' }, stage, panel),
+    previous, following, button('trf-close', T.close, 'close', () => viewer.close()));
+  viewer.tabIndex = -1;
+  const reels = new Map(); // what has been read from each reel's page
+  let shown = null;
+
+  viewer.addEventListener('click', (e) => { if (e.target === viewer) viewer.close(); });
+  viewer.addEventListener('close', () => {
+    stage.replaceChildren(); // stops the video
+    const last = cards.get(shown);
+    shown = null;
+    if (last) last.node.focus();
+  });
+  // On the document: redrawing the panel can leave the focus outside the viewer.
+  document.addEventListener('keydown', (e) => {
+    if (!shown || e.target.tagName === 'VIDEO') return; // on the video the arrows seek
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  });
+
+  function step(by) {
+    const { trials } = results(profile);
+    const target = trials[trials.findIndex((r) => r.code === shown) + by];
+    if (target) showReel(target.code);
+  }
+
+  const avatar = (url) => el('img', { className: 'trf-avatar', src: url || '', alt: '' });
+
+  function drawPanel(r, info, error) {
+    const { trials } = results(profile);
+    const likes = info ? info.likes : r.likes;
+    const comments = info ? info.commentCount : r.comments;
+    const ratio = ratioOf(r, core.median(trials.map((t) => t.plays)));
+    const exact = (n) => (n === null ? '–' : n.toLocaleString(locale));
+    const rate = r.plays && likes !== null ? ((likes + (comments || 0)) / r.plays).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 }) : '–';
+    const stat = (label, value, props = {}) => el('div', props, el('dt', { textContent: label }), el('dd', { textContent: value }));
+    const length = stat(T.length, '–');
+    const date = (info && info.takenAt) || core.shortcodeToDate(r.code);
+    const line = (user, text, picture) => el('div', { className: 'trf-line-text' }, avatar(picture),
+      el('p', {}, el('b', { textContent: user }), ` ${text}`));
+
+    panel.replaceChildren(
+      el('header', {}, ...(info ? [avatar(info.user.avatar)] : []), el('b', { textContent: info ? info.user.username : profile.username })),
+      el('div', { className: 'trf-text' },
+        ...(error ? [el('p', { className: 'trf-detail', textContent: error })] : []),
+        ...(info && info.caption ? [line(info.user.username, info.caption, info.user.avatar)] : []),
+        ...(info ? info.comments.map((c) => line(c.username, c.text, c.avatar)) : []),
+        ...(info && comments > info.comments.length ? [el('p', { className: 'trf-detail', textContent: T.partial(info.comments.length, comments) })] : [])),
+      el('dl', {},
+        stat(T.views, exact(r.plays)), stat(T.likes, exact(likes)), stat(T.comments, exact(comments)),
+        stat(T.rate, rate, { title: T.rateHelp }),
+        stat(T.ratio, ratio === null ? '–' : times(ratio), { title: T.score, className: ratio >= 2 ? 'trf-top' : '' }), length),
+      el('footer', {},
+        el('time', { className: 'trf-detail', textContent: date.toLocaleString(locale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }),
+        el('a', { href: `/reel/${r.code}/`, target: '_blank', rel: 'noopener', textContent: T.openReel })));
+    return length.lastChild;
+  }
+
+  async function showReel(code) {
+    const { trials } = results(profile);
+    const index = trials.findIndex((t) => t.code === code);
+    const r = trials[index];
+    if (!r) return;
+    shown = code;
+    previous.hidden = index === 0;
+    following.hidden = index === trials.length - 1;
+    stage.replaceChildren(...(r.thumb ? [el('img', { src: r.thumb, alt: '' })] : []), el('div', { className: 'trf-bar' }));
+    stage.classList.add('trf-busy');
+    drawPanel(r, null, '');
+    if (!viewer.isConnected) document.body.append(viewer);
+    if (!viewer.open) {
+      viewer.showModal();
+      viewer.focus();
+    }
+    // Near the end, older trials are loaded so that the arrows can go on.
+    if (index >= trials.length - 3 && profile.auto) search(profile);
+
+    let info = reels.get(code);
+    let error = '';
+    if (!info) {
+      try {
+        info = core.parseReelHtml(await get(`/reel/${code}/`, { headers: { accept: 'text/html' } }, T.reelHttp));
+        if (info) reels.set(code, info);
+        else error = T.reelUnreadable;
+      } catch (e) {
+        error = e.message;
+      }
+    }
+    if (shown !== code) return; // another one was opened, or the viewer was closed
+    stage.classList.remove('trf-busy');
+    const length = drawPanel(r, info, error);
+    if (!info) return;
+    const video = el('video', { src: info.video, poster: r.thumb || '', controls: true, loop: true, autoplay: true, playsInline: true });
+    video.addEventListener('loadedmetadata', () => {
+      const s = Math.round(video.duration);
+      length.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    });
+    stage.replaceChildren(video);
   }
 
   const tablist = () => document.querySelector('main [role="tablist"]');
@@ -297,6 +432,7 @@
   function tick() {
     const username = usernameFromPath();
     if (username !== (profile && profile.username)) {
+      viewer.close();
       close();
       profile = username ? newProfile(username) : null;
       cards = new Map();

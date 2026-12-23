@@ -56,3 +56,14 @@ test('asks for the list that reaches less far back, and knows when to stop', () 
   assert.equal(core.nextList(list('ZYXW'), list('ZY', true)), 'reels');
   assert.equal(core.nextList(list('ZYXW', true), list('ZY', true)), null);
 });
+
+test('reads a reel from its public page', () => {
+  const page = (media) => `<script type="application/json">${JSON.stringify({ a: [{ xig_polaris_media: media }] })}</script>`;
+  const user = { username: 'ana', full_name: 'Ana', profile_pic_url: 'p' };
+  const info = core.parseReelHtml(page({
+    if_not_gated_logged_out: { user, taken_at: 60, like_count: 3, comment_count: 1, caption: { text: 'hi' }, video_versions: [{ url: 'v' }] },
+    comments_connection: { edges: [{ node: { text: 'nice', user: { username: 'leo' } } }] },
+  }));
+  assert.deepEqual([info.video, info.caption, info.likes, info.takenAt.getTime(), info.comments[0].username], ['v', 'hi', 3, 60000, 'leo']);
+  assert.equal(core.parseReelHtml(page({ if_not_gated_logged_out: null })), null);
+});

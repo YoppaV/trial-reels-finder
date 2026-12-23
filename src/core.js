@@ -32,6 +32,38 @@
     return null;
   }
 
+  function findKey(json, name) {
+    if (!json || typeof json !== 'object') return null;
+    if (json[name]) return json[name];
+    for (const key in json) {
+      const found = findKey(json[key], name);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  // The public page of a reel. null when Instagram hides it from visitors without an account.
+  function parseReelHtml(html) {
+    for (const [, body] of html.matchAll(/<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
+      if (!body.includes('xig_polaris_media')) continue;
+      const media = findKey(JSON.parse(body), 'xig_polaris_media');
+      const m = media && media.if_not_gated_logged_out;
+      if (!m || !m.video_versions || !m.video_versions.length) continue;
+      const edges = (media.comments_connection && media.comments_connection.edges) || [];
+      return {
+        video: m.video_versions[0].url,
+        caption: (m.caption && m.caption.text) || '',
+        takenAt: m.taken_at ? new Date(m.taken_at * 1000) : null,
+        likes: m.like_count ?? null,
+        commentCount: m.comment_count ?? null,
+        user: { username: m.user.username, name: m.user.full_name || '', avatar: m.user.profile_pic_url || null },
+        comments: edges.map(({ node }) => node).filter((c) => c && c.text && c.user)
+          .map((c) => ({ text: c.text, username: c.user.username, avatar: c.user.profile_pic_url || null })),
+      };
+    }
+    return null;
+  }
+
   function toItems(connection) {
     return connection.edges.map(({ node }) => {
       const m = node.media || node;
@@ -83,7 +115,7 @@
     return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
   }
 
-  const api = { shortcodeToDate, findConnection, parseProfileHtml, toItems, pinnedCodes, classify, nextList, median };
+  const api = { shortcodeToDate, findConnection, parseProfileHtml, parseReelHtml, toItems, pinnedCodes, classify, nextList, median };
   if (typeof module !== 'undefined') module.exports = api;
   else root.TrialReelsCore = api;
 })(globalThis);
