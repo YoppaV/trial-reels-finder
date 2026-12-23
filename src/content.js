@@ -170,12 +170,12 @@
 
   const GRADIENT = ['linearGradient', { id: 'trf-gradient', gradientUnits: 'userSpaceOnUse', x1: 3, y1: 4, x2: 21, y2: 21 },
     ['stop', { offset: 0, 'stop-color': '#7c5cff' }], ['stop', { offset: 1, 'stop-color': '#ff4d9d' }]];
-  const EYE = 'M1.7 12S5.3 4.8 12 4.8 22.3 12 22.3 12 18.7 19.2 12 19.2 1.7 12 1.7 12Z';
+  const FLASK = 'M9.5 2.5v6L3.9 17.9A2.4 2.4 0 0 0 6 21.5h12a2.4 2.4 0 0 0 2.1-3.6L14.5 8.5v-6';
   const LINE = { class: 'trf-line', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-  const eye = (width) => svg(GRADIENT,
-    ['path', { class: 'trf-fill', d: EYE, fill: 'url(#trf-gradient)' }],
-    ['path', { ...LINE, 'stroke-width': width, d: EYE }],
-    ['path', { class: 'trf-play', d: 'M10 9.2v5.6a.7.7 0 0 0 1.1.6l4.4-2.8a.7.7 0 0 0 0-1.2l-4.4-2.8a.7.7 0 0 0-1.1.6Z' }]);
+  const flask = (width) => svg(GRADIENT,
+    ['path', { class: 'trf-fill', d: `${FLASK}Z`, fill: 'url(#trf-gradient)' }],
+    ['path', { ...LINE, 'stroke-width': width, d: `M8 2.5h8M9.5 2.5${FLASK.slice(8)}` }],
+    ['path', { class: 'trf-play', d: 'M10.3 12.7v4.6a.6.6 0 0 0 .9.5l3.9-2.3a.6.6 0 0 0 0-1l-3.9-2.3a.6.6 0 0 0-.9.5Z' }]);
   const ICONS = {
     play: ['path', { ...LINE, d: 'M6 4.3v15.4a1 1 0 0 0 1.5.900l13-7.7a1 1 0 0 0 0-1.8l-13-7.7A1 1 0 0 0 6 4.3Z' }],
     heart: ['path', { d: 'M12 21.3C5.5 16.3 2 13 2 8.8 2 5.7 4.4 3.4 7.3 3.4c1.9 0 3.6 1 4.7 2.7 1.1-1.7 2.8-2.7 4.7-2.7C19.6 3.4 22 5.7 22 8.8c0 4.2-3.5 7.5-10 12.5Z' }],
@@ -191,7 +191,7 @@
   // Cards show the year only when it is not the current one.
   const cardDate = (d) => (d.getFullYear() === new Date().getFullYear() ? d.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : longDate(d));
 
-  const tab = el('button', { className: 'trf-tab', type: 'button', title: T.tab, onclick: open }, eye(2));
+  const tab = el('button', { className: 'trf-tab', type: 'button', title: T.tab, onclick: open }, flask(2));
   tab.setAttribute('role', 'tab');
   tab.setAttribute('aria-label', T.tab);
   const holder = el('div', {}, tab);
@@ -201,7 +201,7 @@
   status.setAttribute('role', 'status');
   const grid = el('div', { className: 'trf-grid' });
   const skeletons = Array.from({ length: 5 }, () => el('div', { className: 'trf-skeleton' }));
-  const empty = el('div', { className: 'trf-empty', hidden: true }, eye(1), el('b', { textContent: T.empty }), el('span', { className: 'trf-detail', textContent: T.emptyDetail }));
+  const empty = el('div', { className: 'trf-empty', hidden: true }, flask(1), el('b', { textContent: T.empty }), el('span', { className: 'trf-detail', textContent: T.emptyDetail }));
   const next = el('button', { className: 'trf-next', type: 'button', onclick: () => { profile.error = ''; search(profile); } });
   const view = el('section', { className: 'trf-view' }, el('div', { className: 'trf-bar' }), status, grid, empty, next);
   let cards = new Map();

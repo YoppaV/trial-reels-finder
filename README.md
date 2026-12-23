@@ -18,7 +18,7 @@ Chrome extension that adds a **Trials** tab to Instagram profiles, with the tria
 
 ## Use
 
-Open any public profile and click the eye icon, next to Posts and Reels. Scroll down to load older ones, up to the full history. It works with or without an Instagram session.
+Open any public profile and click the flask icon, next to Posts and Reels. Scroll down to load older ones, up to the full history. It works with or without an Instagram session.
 
 Click a trial to watch it without leaving the profile, with its caption, public comments, views, likes, engagement and length. The arrow keys move to the next one.
 
