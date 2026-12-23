@@ -1,47 +1,61 @@
-# Trial Reels Finder
+# <img src="icons/128.png" width="42" align="left" alt=""> Trial Reels Finder
 
-Extensión de Chrome que añade una pestaña **Trials** a los perfiles de Instagram, con los reels de prueba de cualquier cuenta pública: los que el creador enseña primero a quien no le sigue y que no salen en su perfil.
+Mira los reels de prueba de cualquier cuenta pública de Instagram, desde su propio perfil.
+
+Los creadores usan los reels de prueba (*trial reels*) para probar ideas con gente que no les sigue, y esos reels no salen en su perfil. Esta extensión de Chrome añade una pestaña **Trials** que los enseña.
 
 ![Pestaña Trials en un perfil](docs/grid.png)
 
-![Un trial abierto en el visor](docs/viewer.png)
-
-*Perfil de demostración con datos inventados.*
+[Read in English](README.md)
 
 ## Instalar
 
-1. Descarga este repositorio (**Code → Download ZIP**) y descomprímelo.
+1. [Descarga el ZIP](https://github.com/YoppaV/trial-reels-finder/archive/refs/heads/main.zip) y descomprímelo.
 2. Abre `chrome://extensions` y activa el **Modo de desarrollador**.
-3. Pulsa **Cargar descomprimida** y elige la carpeta.
+3. Pulsa **Cargar descomprimida** y elige la carpeta descomprimida.
 
-## Usar
+Después abre un perfil público y pulsa el matraz, junto a Publicaciones y Reels.
 
-Abre un perfil público y pulsa el icono del matraz, junto a Publicaciones y Reels. Baja para cargar los más antiguos, hasta el historial completo. Funciona con o sin sesión iniciada.
+## Qué puedes hacer
 
-Pulsa un trial para verlo sin salir del perfil, con su texto, los comentarios públicos, las visualizaciones, los me gusta, la interacción y la duración. Con las flechas del teclado pasas al siguiente.
+- **Ver los trials actuales y los pasados.** Baja para cargar los más antiguos.
+- **Detectar lo que funciona.** Cada trial indica cuántas veces supera la mediana de visualizaciones de los trials de la cuenta. A partir de `2x` se destaca.
+- **Verlos sin salir del perfil**, con sonido, texto y comentarios públicos.
+- **Consultar los datos:** visualizaciones, me gusta, comentarios, interacción y duración.
+- **Moverte con el teclado:** flechas para cambiar de trial y `Esc` para cerrar.
 
-Cada reel lleva su fecha, sus visualizaciones y una puntuación: sus visualizaciones entre la mediana de los trials cargados. A partir de `2x` se destaca.
+Funciona con o sin sesión de Instagram, en modo claro y oscuro, en español e inglés.
+
+![Un trial abierto en el visor](docs/viewer.png)
+
+*Las capturas son de un perfil inventado.*
+
+## Preguntas
+
+**¿Es gratis?** Sí. Sin registro ni plan de pago.
+
+**¿Usa mi cuenta?** Las peticiones de la extensión van sin cookies, así que no se asocian a tu cuenta. Sí salen de tu conexión a internet. Si tienes la sesión iniciada, también abre la pestaña Reels del perfil, que Instagram carga con tu sesión como siempre.
+
+**¿Recoge algún dato?** No. No hay servidor. Los resultados se quedan en memoria 30 minutos como mucho y desaparecen al recargar o cerrar la página.
+
+**¿Se entera el creador?** La extensión no sigue, ni da me gusta, ni comenta, ni escribe a nadie.
+
+**¿Por qué falta un trial?** Si el creador lo compartió después con todos, ya es un reel normal. Tampoco salen los reels borrados ni las cuentas privadas.
+
+**¿Por qué sale un reel que no es un trial?** Los publicados solo en la pestaña Reels se ven igual desde fuera, así que alguno puede colarse.
+
+**Dice que Instagram ha respondido con un error.** Son demasiadas peticiones en poco tiempo. Espera un rato y pulsa **Reintentar**.
 
 ## Cómo funciona
 
-A quien entra sin cuenta, Instagram le da dos listas públicas: la de Reels incluye los trials sin marcarlos y la de Publicaciones los deja fuera. La extensión pide las dos sin cookies y muestra lo que está en la primera y falta en la segunda.
+A quien entra sin cuenta, Instagram le da dos listas del mismo perfil. La de Reels incluye los trials, sin marcarlos. La de Publicaciones los deja fuera. La extensión las compara y enseña la diferencia.
 
-Comprobado el 23 de diciembre de 2026 en tres cuentas públicas: 140 de 142 resultados eran trials. Los otros 2 eran reels publicados solo en la pestaña Reels. También salen los antiguos; el más viejo comprobado tenía cinco meses.
+## Colaborar
 
-## Límites
+Los fallos y las ideas son bienvenidos en [Issues](https://github.com/YoppaV/trial-reels-finder/issues). Instagram cambia a menudo: si la extensión deja de funcionar, [CONTRIBUTING.md](CONTRIBUTING.md) (en inglés) explica cómo arreglarla.
 
-- Un trial que después se compartió con todos pasa a ser un reel normal y no se distingue.
-- Un reel publicado solo en la pestaña Reels puede salir como trial, sobre todo si es antiguo o no hay sesión iniciada.
-- No salen los reels borrados ni las cuentas privadas.
+## Aviso
 
-## Privacidad y aviso
+No tiene relación con Instagram ni con Meta. El acceso automatizado puede ir contra sus condiciones: úsala bajo tu responsabilidad.
 
-No hay servidor ni se recoge nada. Las peticiones de la extensión van directas a Instagram desde tu conexión y sin cookies, así que no se asocian a tu cuenta.
-
-Si tienes la sesión iniciada y abres Trials desde otra pestaña del perfil, la extensión pasa antes a la de Reels. Ahí Instagram carga su propia cuadrícula con tu sesión, como si hubieras pulsado tú.
-
-Los resultados se guardan en memoria 30 minutos y desaparecen al recargar o cerrar la página. Si Instagram da un error, la búsqueda se para y solo sigue si pulsas **Reintentar**.
-
-No tiene relación con Instagram ni Meta. El acceso automatizado puede ir contra sus condiciones: úsala bajo tu responsabilidad.
-
-Si deja de funcionar, mira «When it breaks» en el [README en inglés](README.md).
+[Licencia MIT](LICENSE)

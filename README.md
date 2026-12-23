@@ -1,74 +1,61 @@
-# Trial Reels Finder
+# <img src="icons/128.png" width="42" align="left" alt=""> Trial Reels Finder
 
-Chrome extension that adds a **Trials** tab to Instagram profiles, with the trial reels of any public account: the ones a creator shows to non-followers first and that do not appear on the profile.
+See the trial reels of any public Instagram account, from its own profile.
 
-[Leer en español](README.es.md)
+Creators use trial reels to test ideas with people who don't follow them, and those reels stay off their profile. This Chrome extension adds a **Trials** tab that shows them.
 
 ![Trials tab on a profile](docs/grid.png)
 
-![A trial open in the viewer](docs/viewer.png)
-
-*Demo profile with made-up data.*
+[Leer en español](README.es.md)
 
 ## Install
 
-1. Download this repository (**Code → Download ZIP**) and unzip it.
+1. [Download the ZIP](https://github.com/YoppaV/trial-reels-finder/archive/refs/heads/main.zip) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the folder.
+3. Click **Load unpacked** and choose the unzipped folder.
 
-## Use
+Then open a public profile and click the flask, next to Posts and Reels.
 
-Open any public profile and click the flask icon, next to Posts and Reels. Scroll down to load older ones, up to the full history. It works with or without an Instagram session.
+## What you can do
 
-Click a trial to watch it without leaving the profile, with its caption, public comments, views, likes, engagement and length. The arrow keys move to the next one.
+- **See current and past trials.** Scroll down to load older ones.
+- **Spot what works.** Each trial shows how many times the account's median trial views it got. `2x` or more is highlighted.
+- **Watch without leaving the profile**, with sound, caption and public comments.
+- **Check the numbers:** views, likes, comments, engagement and length.
+- **Move with the keyboard:** arrow keys for the next trial, `Esc` to close.
 
-Each reel shows its date, its views and a score: its views divided by the median of the loaded trials. `2x` or more is highlighted.
+It works with or without an Instagram session, in light and dark mode, in English and Spanish.
+
+![A trial open in the viewer](docs/viewer.png)
+
+*Screenshots use a made-up profile.*
+
+## Questions
+
+**Is it free?** Yes. No sign-up, no paid plan.
+
+**Does it use my account?** The extension's own requests carry no cookies, so they are not tied to your account. They do come from your internet connection. If you are logged in, it also opens the profile's Reels tab, which Instagram loads with your session as usual.
+
+**Does it collect anything?** No. There is no server. Results stay in memory for up to 30 minutes and are gone when you reload or close the page.
+
+**Can the creator tell I looked?** The extension does not follow, like, comment or message anyone.
+
+**Why is a trial missing?** If the creator later shared it with everyone, it is an ordinary reel now. Private accounts and deleted reels are not available either.
+
+**Why is there a reel that isn't a trial?** Reels published only to the Reels tab look the same from outside, so one can slip in now and then.
+
+**It says Instagram answered with an error.** Too many requests in a short time. Wait a while and press **Try again**.
 
 ## How it works
 
-Instagram serves two lists to visitors without an account:
+Instagram gives visitors without an account two lists of the same profile. The Reels list includes the trials, without marking them. The Posts list leaves them out. The extension compares both and shows the difference.
 
-| Public list | Trial reels |
-|---|---|
-| Reels tab (`PolarisLoggedOutDesktopWWWProfileReelsTabContentQuery`) | included, without a mark |
-| Posts tab (`PolarisLoggedOutDesktopWWWProfilePostsTabContentQuery`) | left out |
+## Contributing
 
-The extension requests both without cookies. Reels in the first and not in the second are trials. A reel is only judged once a later one has been found in Posts.
-
-A reel published only to the Reels tab is also missing from Posts. If you are logged in, the ones already drawn in the page's own Reels grid are discarded, because Instagram leaves trials out of that grid.
-
-### Checked on 23 December 2026, three public accounts
-
-- Against the logged-in Reels tab, 140 of 142 results were trials. The other 2 were reels published only to the Reels tab.
-- Instagram's own mark, `is_active_trial`, was `true` in 25 of 25 of those trials and `false` in 6 of 6 ordinary reels.
-- Old trials are listed too: the oldest one checked was five months old.
-
-## Limits
-
-- A trial that was later shared with everyone becomes an ordinary reel and cannot be told apart.
-- Reels published only to the Reels tab can appear as trials, mostly the older ones or without a session.
-- Deleted reels and private accounts are not available.
-
-## Privacy
-
-There is no server and nothing is collected. The extension's own requests go straight to Instagram from your connection, without cookies, so they are not tied to your account.
-
-If you are logged in and open Trials from another tab of the profile, the extension switches to the Reels tab first. Instagram then loads its own grid with your session, as if you had clicked it.
-
-Results are kept in memory for 30 minutes and disappear when the page is reloaded or closed.
-
-## When it breaks
-
-These are internal Instagram requests and they change without notice. If the first reels load but the next page fails, a `docId` in `src/content.js` has probably changed: open a profile in a private window, load more items in that tab, and copy the `doc_id` of the request named in `query`.
-
-The extension waits between pages, stops at the first error and only goes on if you press **Try again**. Please keep it that way: too many requests in a row lead to a 429 error.
+Bugs and ideas are welcome in [Issues](https://github.com/YoppaV/trial-reels-finder/issues). Instagram changes often, so if the extension stops working, [CONTRIBUTING.md](CONTRIBUTING.md) explains how to fix it.
 
 ## Disclaimer
 
 Not affiliated with Instagram or Meta. Automated access may go against Instagram's terms; use it at your own risk.
 
-## Tests
-
-`npm test`
-
-MIT license.
+[MIT license](LICENSE)
