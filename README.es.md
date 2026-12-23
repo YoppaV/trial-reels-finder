@@ -1,16 +1,16 @@
-# <img src="icons/128.png" width="42" align="left" alt=""> Trial Reels Finder
+# Trial Reels Finder
 
 Mira los reels de prueba de cualquier cuenta pública de Instagram, desde su propio perfil.
 
+[Descargar](https://github.com/YoppaV/trial-reels-finder/releases/latest/download/trial-reels-finder.zip) · [Cómo funciona](#cómo-funciona) · [English](README.md)
+
+![Se abre la pestaña Trials de un perfil, se recorre la cuadrícula y se reproduce un trial](docs/demo.webp)
+
 Los creadores usan los reels de prueba (*trial reels*) para probar ideas con gente que no les sigue, y esos reels no salen en su perfil. Esta extensión de Chrome añade una pestaña **Trials** que los enseña.
-
-![Pestaña Trials en un perfil](docs/grid.png)
-
-[Read in English](README.md)
 
 ## Instalar
 
-1. [Descarga el ZIP](https://github.com/YoppaV/trial-reels-finder/archive/refs/heads/main.zip) y descomprímelo.
+1. [Descarga el ZIP](https://github.com/YoppaV/trial-reels-finder/releases/latest/download/trial-reels-finder.zip) y descomprímelo.
 2. Abre `chrome://extensions` y activa el **Modo de desarrollador**.
 3. Pulsa **Cargar descomprimida** y elige la carpeta descomprimida.
 
@@ -25,10 +25,6 @@ Después abre un perfil público y pulsa el matraz, junto a Publicaciones y Reel
 - **Moverte con el teclado:** flechas para cambiar de trial y `Esc` para cerrar.
 
 Funciona con o sin sesión de Instagram, en modo claro y oscuro, en español e inglés.
-
-![Un trial abierto en el visor](docs/viewer.png)
-
-*Las capturas son de un perfil inventado.*
 
 ## Preguntas
 

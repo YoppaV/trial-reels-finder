@@ -1,16 +1,16 @@
-# <img src="icons/128.png" width="42" align="left" alt=""> Trial Reels Finder
+# Trial Reels Finder
 
 See the trial reels of any public Instagram account, from its own profile.
 
+[Download](https://github.com/YoppaV/trial-reels-finder/releases/latest/download/trial-reels-finder.zip) · [How it works](#how-it-works) · [Español](README.es.md)
+
+![Opening the Trials tab on a profile, browsing the grid and playing a trial](docs/demo.webp)
+
 Creators use trial reels to test ideas with people who don't follow them, and those reels stay off their profile. This Chrome extension adds a **Trials** tab that shows them.
-
-![Trials tab on a profile](docs/grid.png)
-
-[Leer en español](README.es.md)
 
 ## Install
 
-1. [Download the ZIP](https://github.com/YoppaV/trial-reels-finder/archive/refs/heads/main.zip) and unzip it.
+1. [Download the ZIP](https://github.com/YoppaV/trial-reels-finder/releases/latest/download/trial-reels-finder.zip) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the unzipped folder.
 
@@ -25,10 +25,6 @@ Then open a public profile and click the flask, next to Posts and Reels.
 - **Move with the keyboard:** arrow keys for the next trial, `Esc` to close.
 
 It works with or without an Instagram session, in light and dark mode, in English and Spanish.
-
-![A trial open in the viewer](docs/viewer.png)
-
-*Screenshots use a made-up profile.*
 
 ## Questions
 
